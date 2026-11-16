@@ -23,7 +23,12 @@ You need Python 3.11 or newer.
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+
+# the course's own helper package (codelib), without its pinned old dependencies
+pip install --no-deps "git+https://github.com/staxmetrics/python_for_the_financial_economist.git"
 ```
+
+Some exercises download live data (Yahoo Finance, FRED, Kenneth French's data library, the Federal Reserve), so you need an internet connection. For the FRED exercise you can use your own free API key: set it as the environment variable `FRED_API_KEY`. Without one, the notebook loads the same series through FRED's public download.
 
 In VS Code, open a notebook, click **Select Kernel** and pick the `.venv` interpreter. Then **Run All**.
 

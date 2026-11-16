@@ -1,3 +1,11 @@
 numpy
+pandas
+scipy
 matplotlib
+seaborn
 ipykernel
+yfinance
+pandas-datareader
+fredapi
+requests
+setuptools
