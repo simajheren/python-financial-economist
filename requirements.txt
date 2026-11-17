@@ -9,3 +9,7 @@ pandas-datareader
 fredapi
 requests
 setuptools
+cvxpy
+cvxopt
+scikit-learn
+statsmodels

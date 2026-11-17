@@ -15,6 +15,23 @@ Each week has its own folder, `week-01`, `week-02`, and so on, with the same fou
 
 GitHub only shows the HTML files as source code. To read one, download it and open it in your browser.
 
+## The weeks
+
+| Week | Topics |
+|---|---|
+| 1 | Minimum-variance portfolio; how precise a sample correlation is |
+| 2 | Risk drivers and invariants, log vs linear returns, the square-root rule, yields, DKK/USD, FRED data |
+| 3 | Student's t, empirical CDF, scenario probabilities, exponential decay, multivariate t, VIX-conditioned risk |
+| 4 | Historical, normal and scenario VaR and CVaR, maximum drawdown, risk contributions |
+| 5 | Optimisation: second-order conditions, minimum-variance and minimum-CVaR frontiers, cvxpy limits, cash-flow hedge |
+| 6 | OLS vs MLE, recession probit, likelihood tests, shrinkage (James-Stein, Ledoit-Wolf), denoising, logistic regression |
+| 7 | Vasicek model, dynamic Nelson-Siegel (Diebold-Li), PCA of yields |
+| 8 | Utility loss from estimation error, transaction costs, resampling, value vs equal weights, long-horizon risk |
+| 9 | Variable transaction costs, effective number of bets, risk-based strategies |
+| 10 | Black-Litterman, fully flexible views, minimum CVaR with views |
+
+Where our solution differs from the course's own (a bug in the course code, or a question the code answers differently), the solved page says so in a grey note under the problem.
+
 ## Running the notebooks
 
 You need Python 3.11 or newer.
@@ -32,7 +49,9 @@ Some exercises download live data (Yahoo Finance, FRED, Kenneth French's data li
 
 In VS Code, open a notebook, click **Select Kernel** and pick the `.venv` interpreter. Then **Run All**.
 
-The simulation exercises use a fixed random seed, so you get exactly the numbers shown in the notebook.
+The simulation exercises use a fixed random seed, so you get exactly the numbers shown in the notebook. Downloads stop at 14 Nov 2026 (monthly Fama-French data at September 2026), but Yahoo and Kenneth French revise past data now and then, so a re-run can change the last digits of those results.
+
+Most notebooks run in under a minute. Week 6 takes about 3 minutes and week 8 about 6, because of their simulations.
 
 ## Working together
 
