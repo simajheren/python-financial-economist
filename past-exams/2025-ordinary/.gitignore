@@ -1,0 +1,4 @@
+# written by the notebook when it runs
+/*.py
+/figures/
+/cache/results.json
