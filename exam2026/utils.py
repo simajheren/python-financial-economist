@@ -1,0 +1,180 @@
+"""
+Helper functions for the exam notebooks.
+"""
+
+import numpy as np
+import pandas as pd
+
+
+def enc(weights, alpha=1):
+    """
+    Effective number of constituents (Hill number) of a set of portfolio weights.
+
+    alpha=1: exp of the entropy, exp(-sum w ln w)
+    alpha=2: inverse Herfindahl-Hirschman index, 1 / sum w^2
+    other alpha: (sum w^alpha)^(1 / (1 - alpha))
+
+    Parameters
+    ----------
+    weights : pd.DataFrame, pd.Series or array
+        Weights summing to one. A DataFrame is treated as one portfolio per row;
+        missing weights are ignored.
+    alpha : float
+        Order of the diversity measure.
+
+    Returns
+    -------
+    pd.Series (for a DataFrame), else float
+    """
+    w = np.nan_to_num(np.asarray(weights, dtype=float))
+
+    if alpha == 1:
+        # 0 * ln 0 = 0
+        result = np.exp(-np.sum(w * np.log(np.where(w > 0, w, 1.0)), axis=-1))
+    else:
+        result = np.sum(np.where(w > 0, w, 0.0) ** alpha, axis=-1) ** (1.0 / (1.0 - alpha))
+
+    if isinstance(weights, pd.DataFrame):
+        return pd.Series(result, index=weights.index, name=f"ENC{alpha}")
+    return float(result)
+
+
+def ann_mean(returns, periods=12):
+    """Annualised arithmetic mean return (monthly returns: x 12)."""
+    return returns.mean() * periods
+
+
+def ann_vol(returns, periods=12):
+    """Annualised volatility (monthly returns: x sqrt(12))."""
+    return returns.std() * np.sqrt(periods)
+
+
+def sharpe(returns, rf, periods=12):
+    """Annualised Sharpe ratio of returns in excess of the risk-free rate rf."""
+    excess = returns.sub(rf, axis=0)
+    return ann_mean(excess, periods) / ann_vol(excess, periods)
+
+
+def max_drawdown(returns):
+    """Maximum drawdown of the cumulative return index (negative number)."""
+    index = (1 + returns).cumprod()
+    peak = index.cummax().clip(lower=1)  # the index starts at 1 before the first return
+    return (index / peak - 1).min()
+
+
+def var_hist(returns, level=0.05):
+    """Historical Value-at-Risk at the given level, reported as a positive loss."""
+    return -returns.quantile(level)
+
+
+def cvar_hist(returns, level=0.05):
+    """Historical Conditional VaR (expected shortfall), reported as a positive loss."""
+    if isinstance(returns, pd.DataFrame):
+        return returns.apply(cvar_hist, level=level)
+    return -returns[returns <= returns.quantile(level)].mean()
+
+
+def ewma_cov(returns, half_life=104, periods=52):
+    """
+    EWMA covariance matrix of a window of returns, annualised.
+
+    Exponential weights with the given half-life, newest observation weighted most,
+    normalised to sum to one. Returns are demeaned with the weighted mean.
+    Weekly returns: periods=52.
+    """
+    x = np.asarray(returns, dtype=float)
+    w = 0.5 ** (np.arange(len(x))[::-1] / half_life)
+    w /= w.sum()
+    dev = x - w @ x
+    cov = (w[:, None] * dev).T @ dev * periods
+    if isinstance(returns, pd.DataFrame):
+        return pd.DataFrame(cov, index=returns.columns, columns=returns.columns)
+    return cov
+
+
+def risk_contributions(weights, cov):
+    """
+    Euler decomposition of portfolio volatility: relative risk contributions,
+    w_i * (cov @ w)_i / (w' cov w), which sum to one.
+    """
+    w, c = np.asarray(weights, dtype=float), np.asarray(cov, dtype=float)
+    rc = w * (c @ w) / (w @ c @ w)
+    if isinstance(weights, pd.Series):
+        return pd.Series(rc, index=weights.index)
+    return rc
+
+
+def diversification_ratio(weights, cov):
+    """Diversification ratio: sum(w_i * sigma_i) / portfolio volatility."""
+    w, c = np.asarray(weights, dtype=float), np.asarray(cov, dtype=float)
+    return (w @ np.sqrt(np.diag(c))) / np.sqrt(w @ c @ w)
+
+
+def turnover(weights, returns, periods=12):
+    """
+    Annualised average turnover of a rebalanced portfolio.
+
+    weights: target weights held over each period (DataFrame aligned with returns,
+             or a Series of constant weights). returns: asset returns per period.
+    Drifted weight at the end of period t: w_i (1 + r_i) / (1 + r_p) (as in the 2022 exam).
+    Turnover at t+1 = sum_i |target weight at t+1 - drifted weight at end of t|.
+    """
+    if isinstance(weights, pd.Series):
+        weights = pd.DataFrame([weights] * len(returns), index=returns.index)
+    port = (weights * returns).sum(axis=1)
+    drifted = (weights * (1 + returns)).div(1 + port, axis=0)
+    monthly = (weights - drifted.shift(1)).abs().sum(axis=1).iloc[1:]
+    return monthly.mean() * periods
+
+
+def _as_weights(w, cov):
+    """Return weights as a Series labelled like cov (if cov is a DataFrame), else an array."""
+    if isinstance(cov, pd.DataFrame):
+        return pd.Series(w, index=cov.columns)
+    return w
+
+
+def inverse_vol_weights(cov):
+    """Inverse-volatility weights: w_i proportional to 1 / sigma_i."""
+    inv_vol = 1 / np.sqrt(np.diag(np.asarray(cov, dtype=float)))
+    return _as_weights(inv_vol / inv_vol.sum(), cov)
+
+
+def erc_weights(cov):
+    """
+    Equal risk contribution (risk parity) weights, long-only and fully invested.
+
+    Solves the convex problem min 0.5 y' cov y - (1/n) sum ln y_i for y > 0 by cyclical
+    coordinate descent (each y_i has a closed-form update), then w = y / sum(y), which
+    gives equal contributions w_i (cov w)_i.
+    """
+    c = np.asarray(cov, dtype=float)
+    n = len(c)
+    b = 1 / n
+    y = np.ones(n) / np.sqrt(np.ones(n) @ c @ np.ones(n))
+    for _ in range(10_000):
+        y_old = y.copy()
+        for i in range(n):
+            # solve c_ii y_i^2 + a y_i - b = 0 for the positive root
+            a = c[i] @ y - c[i, i] * y[i]
+            y[i] = (-a + np.sqrt(a ** 2 + 4 * c[i, i] * b)) / (2 * c[i, i])
+        if np.max(np.abs(y - y_old)) < 1e-12 * np.max(y):
+            break
+    else:
+        raise RuntimeError("ERC optimisation did not converge")
+    return _as_weights(y / y.sum(), cov)
+
+
+def min_var_weights(cov):
+    """Minimum-variance weights, long-only and fully invested (scipy SLSQP)."""
+    from scipy.optimize import minimize
+
+    c = np.asarray(cov, dtype=float)
+    n = len(c)
+    res = minimize(lambda w: w @ c @ w, np.ones(n) / n, jac=lambda w: 2 * c @ w, method="SLSQP",
+                   bounds=[(0, 1)] * n, constraints={"type": "eq", "fun": lambda w: w.sum() - 1},
+                   options={"ftol": 1e-12, "maxiter": 1_000})
+    if not res.success:
+        raise RuntimeError(f"Min-var optimisation failed: {res.message}")
+    w = np.clip(res.x, 0, None)
+    return _as_weights(w / w.sum(), cov)
