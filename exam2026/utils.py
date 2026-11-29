@@ -419,12 +419,68 @@ def shrunk_mv_weights(cov, w_bench, mu_hat, alpha, delta, k):
     mu = alpha * delta * c @ wb + (1 - alpha) * mh
     if k >= n:
         return _as_weights(np.ones(n) / n, cov)
-    res = minimize(lambda w: -(w @ mu - delta / 2 * w @ c @ w), wb, jac=lambda w: -(mu - delta * c @ w), method="SLSQP",
-                   bounds=[(0, 1)] * n,
-                   constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1, "jac": lambda w: np.ones(n)},
-                                {"type": "ineq", "fun": lambda w: 1 / k - w @ w, "jac": lambda w: -2 * w}],
-                   options={"ftol": 1e-14, "maxiter": 1_000})
+    # ftol 1e-14 first; if SLSQP stops on precision (rare, objective ~1e-2), retry with 1e-10
+    for ftol in (1e-14, 1e-10):
+        res = minimize(lambda w: -(w @ mu - delta / 2 * w @ c @ w), wb, jac=lambda w: -(mu - delta * c @ w), method="SLSQP",
+                       bounds=[(0, 1)] * n,
+                       constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1, "jac": lambda w: np.ones(n)},
+                                    {"type": "ineq", "fun": lambda w: 1 / k - w @ w, "jac": lambda w: -2 * w}],
+                       options={"ftol": ftol, "maxiter": 1_000})
+        if res.success:
+            break
     if not res.success:
         raise RuntimeError(f"Shrunk mean-variance optimisation failed: {res.message}")
     w = np.clip(res.x, 0, None)
     return _as_weights(w / w.sum(), cov)
+
+
+def bayes_stein_alpha(mean, cov, target, T):
+    """
+    Bayes-Stein shrinkage intensity for a vector of sample means (Jorion 1986):
+
+        alpha = (m + 2) / ((m + 2) + T (mean - target)' cov^-1 (mean - target)),  in [0, 1].
+
+    mean, cov and target in the same per-period units; T observations; m assets.
+    Jorion shrinks towards the mean of the minimum-variance portfolio; here the target is passed in.
+    """
+    dev = np.asarray(mean, dtype=float) - np.asarray(target, dtype=float)
+    m = len(dev)
+    return (m + 2) / ((m + 2) + T * dev @ np.linalg.solve(np.asarray(cov, dtype=float), dev))
+
+
+def stationary_bootstrap_indices(n_obs, n_draw, block, rng):
+    """
+    Row indices for a stationary bootstrap (Politis and Romano 1994): blocks start at random rows,
+    each block continues with probability 1 - 1/block (mean block length `block`), wrapping around.
+    """
+    starts = rng.integers(n_obs, size=n_draw)
+    new_block = rng.random(n_draw) < 1 / block
+    idx = np.empty(n_draw, dtype=int)
+    idx[0] = starts[0]
+    for i in range(1, n_draw):
+        idx[i] = starts[i] if new_block[i] else (idx[i - 1] + 1) % n_obs
+    return idx
+
+
+def true_metrics(w, w_bench, mu, cov, delta):
+    """
+    Ex-ante characteristics of weights w under given (true) parameters, annualised:
+    expected active return (w - w_b)' mu, tracking error, information ratio (NaN if TE = 0),
+    and certainty equivalent U(w) = w' mu - (delta / 2) w' cov w.
+    """
+    w, wb, mu, c = (np.asarray(x, dtype=float) for x in (w, w_bench, mu, cov))
+    active = (w - wb) @ mu
+    te = np.sqrt(max((w - wb) @ c @ (w - wb), 0.0))
+    return {"active": active, "te": te, "ir": active / te if te > 1e-12 else np.nan,
+            "ce": w @ mu - delta / 2 * w @ c @ w}
+
+
+def rebalanced_growth(weights, returns, rebalance=13):
+    """
+    Growth of 1 over a return path (n_weeks x n_assets) for each weight vector in `weights`
+    (n_strategies x n_assets): rebalanced to the weights every `rebalance` weeks, drifting in
+    between (buy-and-hold within each block), no costs. n_weeks must be a multiple of `rebalance`.
+    """
+    r = np.asarray(returns, dtype=float)
+    blocks = (1 + r).reshape(-1, rebalance, r.shape[1]).prod(axis=1)   # gross asset growth per block
+    return (blocks @ np.asarray(weights, dtype=float).T).prod(axis=0)
