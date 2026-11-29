@@ -271,3 +271,102 @@ def min_var_weights(cov):
         raise RuntimeError(f"Min-var optimisation failed: {res.message}")
     w = np.clip(res.x, 0, None)
     return _as_weights(w / w.sum(), cov)
+
+
+def monthly_covs(weekly, months, window=260, half_life=104):
+    """
+    EWMA covariance (ewma_cov, annualised) at each month-end in months: the last `window`
+    weekly returns ending on or before the month-end. Returns a dict {month: DataFrame}.
+    """
+    week_ends = weekly.index.end_time
+    covs = {}
+    for m in months:
+        n = week_ends.searchsorted(m.end_time, side="right")
+        if n < window:
+            raise ValueError(f"{m}: only {n} weekly returns, need {window}")
+        covs[m] = ewma_cov(weekly.iloc[n - window:n], half_life)
+    return covs
+
+
+def backtest(weight_fn, returns, decision_dates, cost=0.0, w_start=None):
+    """
+    Backtest of a strategy that sets target weights at the end of each decision month tau,
+    using only information up to tau, and holds them from month tau + 1.
+
+    weight_fn(tau) -> target weights (Series). returns: monthly asset returns.
+    Holding period: from decision_dates[0] + 1 to the last month of returns. Between
+    decision dates, weights drift with returns: w_i (1 + r_i) / (1 + r_p).
+    Turnover at a rebalancing = sum_i |target_i - drifted weight_i| (NaN for the first
+    trade if w_start, the holdings before it, is None). Costs: cost x turnover,
+    deducted from the return of the month after the trade.
+
+    Returns a dict: gross, net (Series of monthly returns), held (weights at the start of
+    each month, DataFrame), target (DataFrame, one row per decision date), turnover (Series).
+    """
+    decisions = set(decision_dates)
+    months = returns.loc[min(decision_dates) + 1:].index
+    w = None if w_start is None else pd.Series(w_start, index=returns.columns, dtype=float)
+    gross, held, target, trades = {}, {}, {}, {}
+    for t in months:
+        if t - 1 in decisions:
+            new = pd.Series(weight_fn(t - 1), index=returns.columns, dtype=float)
+            trades[t] = np.nan if w is None else (new - w).abs().sum()
+            target[t - 1] = w = new
+        else:
+            trades[t] = 0.0
+        held[t] = w
+        gross[t] = w @ returns.loc[t]
+        w = w * (1 + returns.loc[t]) / (1 + gross[t])
+    gross, trades = pd.Series(gross), pd.Series(trades)
+    return {"gross": gross, "net": gross - cost * trades.fillna(0), "held": pd.DataFrame(held).T,
+            "target": pd.DataFrame(target).T, "turnover": trades}
+
+
+PCT_ROWS = ["Arithmetic mean (ann.)", "Geometric mean (ann.)", "Vol (ann.)", "Max drawdown", "CVaR 5% (monthly)",
+            "Active return vs market-cap (ann.)", "Tracking error (ann.)", "Turnover (ann.)"]
+P_ROWS = ["p-value: Sharpe difference (Ledoit-Wolf HAC)", "p-value: active return (Newey-West)"]
+
+
+def summary_table(results, rf, bench="Market-cap", covs=None, lags=None, periods=12):
+    """
+    Comparison table of backtests (net returns), one column per strategy.
+
+    results: {name: backtest output}; bench: the name of the benchmark strategy.
+    Return and risk statistics, active return, tracking error and information ratio vs the
+    benchmark, Sharpe difference vs the benchmark with the Ledoit-Wolf HAC p-value, the
+    Newey-West p-value of mean active return, annualised turnover, and average ENC2 of
+    the weights held (capital; risk if covs is given: risk contributions of the weights
+    held in month t with covs[t - 1]).
+    """
+    port = pd.DataFrame({k: r["net"] for k, r in results.items()})
+    rf = rf.loc[port.index]
+    active = port.sub(port[bench], axis=0)
+    others = port.columns.drop(bench)
+    sr = pd.DataFrame({k: sharpe_diff_test(port[k], port[bench], rf, lags, periods) for k in others})
+    nw = pd.DataFrame({k: mean_test_nw(active[k], lags, periods) for k in others})
+    rows = {
+        "Arithmetic mean (ann.)": ann_mean(port, periods), "Geometric mean (ann.)": (1 + port).prod() ** (periods / len(port)) - 1,
+        "Vol (ann.)": ann_vol(port, periods), "Sharpe": sharpe(port, rf, periods), "Skew": port.skew(),
+        "Max drawdown": max_drawdown(port), "CVaR 5% (monthly)": cvar_hist(port),
+        "Active return vs market-cap (ann.)": ann_mean(active, periods), "Tracking error (ann.)": ann_vol(active, periods),
+        "Information ratio": ann_mean(active, periods) / ann_vol(active, periods).replace(0, np.nan),
+        "Sharpe difference vs market-cap": sr.loc["SR difference (ann.)"],
+        P_ROWS[0]: sr.loc["p-value"], P_ROWS[1]: nw.loc["p-value"],
+        "Turnover (ann.)": pd.Series({k: r["turnover"].mean() * periods for k, r in results.items()}),
+        "Average capital ENC2": pd.Series({k: enc(r["held"], 2).mean() for k, r in results.items()}),
+    }
+    if covs is not None:
+        rows["Average risk ENC2"] = pd.Series({
+            k: enc(pd.DataFrame({t: risk_contributions(r["held"].loc[t], covs[t - 1]) for t in port.index}).T, 2).mean()
+            for k, r in results.items()})
+    return pd.DataFrame(rows).T[port.columns]
+
+
+def format_table(table):
+    """Styler for a summary_table: percentages as %, p-values to 3 decimals, other ratios to 2 decimals."""
+    pct = [r for r in PCT_ROWS if r in table.index]
+    p = [r for r in P_ROWS if r in table.index]
+    other = table.index.drop(pct + p)
+    return (table.style.format("{:.1%}", subset=(pct, slice(None))).format("{:.3f}", subset=(p, slice(None)), na_rep="–")
+            .format("{:.2f}", subset=(other, slice(None)), na_rep="–")
+            .set_table_styles([{"selector": "th.row_heading", "props": "white-space: nowrap; text-align: left;"}]))

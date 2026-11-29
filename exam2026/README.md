@@ -5,18 +5,19 @@ Code for the 2026 ordinary exam in Python for the Financial Economist (CBS): ind
 ## How to run
 
 1. Python 3.13 with the package versions in `requirements.txt` (conda environment `fin_econ_2026`): `pip install -r requirements.txt`.
-2. Run the notebooks in order: `01-data.ipynb`, then `02-descriptive_stats.ipynb`. `02` runs `01` via `%run`.
+2. Run `02-descriptive_stats.ipynb` and `04-optimization.ipynb`. Each runs `01-data.ipynb` via `%run`.
 
 Data comes from the Fama-French data library (CRSP 202609 vintage) and is stored as CSV files in `data/`, so results can be reproduced after Fama-French revises its data. `01` reads these files by default. Set `DOWNLOAD = True` in `01` to download the files again and overwrite `data/`; a later vintage changes the results. All series are cut at `analysis_end = "2026-09"`.
 
 ## Files
 
 - `01-data.ipynb`: loads (or downloads) and cleans the data and builds the benchmark, equal-weight and weekly return series; sets the sample dates (`analysis_start`, `analysis_end`, `first_decision`).
-- `02-descriptive_stats.ipynb`: descriptive statistics, concentration analysis and portfolio comparisons.
-- `utils.py`: helper functions shared across notebooks (concentration, return statistics, risk decomposition, portfolio weights, correlation tests).
+- `02-descriptive_stats.ipynb`: descriptive statistics, concentration analysis, and market-cap vs equal weight (Part E).
+- `04-optimization.ipynb`: backtests of the comparison strategies (market-cap, equal weight, inverse vol, ERC, min-var; moved from `02`) and, to come, the optimised strategy. All performance results use `backtest()` in `utils.py` with one timing convention: decide at the end of month t with data up to t, hold over t + 1.
+- `utils.py`: helper functions shared across notebooks (concentration, return statistics, risk decomposition, portfolio weights, covariances, backtest, summary tables and tests).
 - `data/`: Fama-French tables as CSV (`<dataset>_<table>.csv`) and each dataset's description (`<dataset>_DESCR.txt`).
 - `requirements.txt`: package versions used to produce the results.
-- `figures/`, `tables/`: written by `02` on every run (figures as PNG, 300 dpi; main tables as CSV; key numbers in `tables/02_key_numbers.json`). Not tracked in git.
+- `figures/`, `tables/`: written by `02` and `04` on every run (figures as PNG, 300 dpi; main tables as CSV; key numbers in `tables/02_key_numbers.json`; file names start with the notebook number). Not tracked in git.
 
 ## Data decisions
 
