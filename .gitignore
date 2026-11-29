@@ -5,3 +5,7 @@ __pycache__/
 
 # exam paper (not to be published)
 exam2026/ordinary_exam_2026.pdf
+
+# written by 02 on every run
+exam2026/figures/
+exam2026/tables/

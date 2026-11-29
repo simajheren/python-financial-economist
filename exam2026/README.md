@@ -16,6 +16,7 @@ Data comes from the Fama-French data library (CRSP 202609 vintage) and is stored
 - `utils.py`: helper functions shared across notebooks (concentration, return statistics, risk decomposition, portfolio weights, correlation tests).
 - `data/`: Fama-French tables as CSV (`<dataset>_<table>.csv`) and each dataset's description (`<dataset>_DESCR.txt`).
 - `requirements.txt`: package versions used to produce the results.
+- `figures/`, `tables/`: written by `02` on every run (figures as PNG, 300 dpi; main tables as CSV; key numbers in `tables/02_key_numbers.json`). Not tracked in git.
 
 ## Data decisions
 
