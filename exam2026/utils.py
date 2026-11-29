@@ -74,6 +74,45 @@ def cvar_hist(returns, level=0.05):
     return -returns[returns <= returns.quantile(level)].mean()
 
 
+def corr_ttest(x, y):
+    """
+    Pearson correlation with a two-sided t-test of zero correlation.
+
+    t = r sqrt(n - 2) / sqrt(1 - r^2), with n - 2 degrees of freedom. Pairs with a missing
+    value are dropped. Assumes independent observations (no overlap, no autocorrelation).
+    Returns a Series: r, n, t, p-value.
+    """
+    from scipy import stats
+
+    xy = pd.concat([x, y], axis=1).dropna()
+    n = len(xy)
+    r = xy.corr().iloc[0, 1]
+    t = r * np.sqrt((n - 2) / (1 - r ** 2))
+    p = 2 * stats.t.sf(abs(t), n - 2)
+    return pd.Series({"r": r, "n": n, "t": t, "p-value": p})
+
+
+def corr_ttest_bartlett(x, y):
+    """
+    Correlation t-test with Bartlett's effective sample size for two autocorrelated series.
+
+    n_eff = n (1 - rho_x rho_y) / (1 + rho_x rho_y), with rho the lag-1 autocorrelations
+    (AR(1) approximation). Same t-test as corr_ttest with n_eff in place of n.
+    Approximate. Returns a Series: n_eff, p-value (NaN if n_eff <= 2).
+    """
+    from scipy import stats
+
+    xy = pd.concat([x, y], axis=1).dropna()
+    n = len(xy)
+    r = xy.corr().iloc[0, 1]
+    rho = xy.iloc[:, 0].autocorr() * xy.iloc[:, 1].autocorr()
+    n_eff = n * (1 - rho) / (1 + rho)
+    if n_eff <= 2:
+        return pd.Series({"n_eff": n_eff, "p-value": np.nan})
+    t = r * np.sqrt((n_eff - 2) / (1 - r ** 2))
+    return pd.Series({"n_eff": n_eff, "p-value": 2 * stats.t.sf(abs(t), n_eff - 2)})
+
+
 def ewma_cov(returns, half_life=104, periods=52):
     """
     EWMA covariance matrix of a window of returns, annualised.
