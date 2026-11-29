@@ -113,6 +113,60 @@ def corr_ttest_bartlett(x, y):
     return pd.Series({"n_eff": n_eff, "p-value": 2 * stats.t.sf(abs(t), n_eff - 2)})
 
 
+def hac_cov(x, lags=None):
+    """
+    Newey-West (Bartlett kernel) long-run covariance of the columns of x (T x k), demeaned.
+
+    Psi = Gamma_0 + sum_{j=1..L} (1 - j / (L + 1)) (Gamma_j + Gamma_j'), Gamma_j = sum_t x_t x_{t-j}' / T.
+    Default lag L = floor(4 (T / 100)^(2/9)).
+    """
+    x = np.asarray(x, dtype=float)
+    x = (x - x.mean(axis=0)).reshape(len(x), -1)
+    T = len(x)
+    if lags is None:
+        lags = int(4 * (T / 100) ** (2 / 9))
+    psi = x.T @ x / T
+    for j in range(1, lags + 1):
+        gamma = x[j:].T @ x[:-j] / T
+        psi += (1 - j / (lags + 1)) * (gamma + gamma.T)
+    return psi
+
+
+def mean_test_nw(x, lags=None, periods=12):
+    """
+    Newey-West t-test of H0: mean = 0 (e.g. mean active return). Returns a Series:
+    annualised mean, t, two-sided p-value (normal).
+    """
+    from scipy import stats
+
+    x = pd.Series(x).dropna()
+    t = x.mean() / np.sqrt(hac_cov(x, lags)[0, 0] / len(x))
+    return pd.Series({"mean (ann.)": x.mean() * periods, "t": t, "p-value": 2 * stats.norm.sf(abs(t))})
+
+
+def sharpe_diff_test(r1, r2, rf, lags=None, periods=12):
+    """
+    Ledoit-Wolf (2008) HAC test of H0: Sharpe(r1) = Sharpe(r2), on excess returns over rf.
+
+    Delta method on the first and second moments v = (mu1, mu2, g1, g2), g = E[r^2]:
+    SR_i = mu_i / sqrt(g_i - mu_i^2), se = sqrt(grad' Psi grad / T), Psi = hac_cov of
+    (r1 - mu1, r2 - mu2, r1^2 - g1, r2^2 - g2). Ledoit-Wolf use a prewhitened kernel for Psi;
+    here Psi is the Newey-West (Bartlett) estimate. Returns a Series: SR difference (ann.),
+    t, two-sided p-value (normal).
+    """
+    from scipy import stats
+
+    x = pd.concat([r1, r2], axis=1).sub(rf, axis=0).dropna().to_numpy()
+    mu, g = x.mean(axis=0), (x ** 2).mean(axis=0)
+    var = g - mu ** 2
+    diff = mu[0] / np.sqrt(var[0]) - mu[1] / np.sqrt(var[1])
+    grad = np.array([g[0] / var[0] ** 1.5, -g[1] / var[1] ** 1.5,
+                     -mu[0] / (2 * var[0] ** 1.5), mu[1] / (2 * var[1] ** 1.5)])
+    psi = hac_cov(np.column_stack([x, x ** 2]), lags)
+    t = diff / np.sqrt(grad @ psi @ grad / len(x))
+    return pd.Series({"SR difference (ann.)": diff * np.sqrt(periods), "t": t, "p-value": 2 * stats.norm.sf(abs(t))})
+
+
 def ewma_cov(returns, half_life=104, periods=52):
     """
     EWMA covariance matrix of a window of returns, annualised.
