@@ -4,16 +4,18 @@ Code for the 2026 ordinary exam in Python for the Financial Economist (CBS): ind
 
 ## How to run
 
-1. Use the conda environment `fin_econ_2026`.
+1. Python 3.13 with the package versions in `requirements.txt` (conda environment `fin_econ_2026`): `pip install -r requirements.txt`.
 2. Run the notebooks in order: `01-data.ipynb`, then `02-descriptive_stats.ipynb`. `02` runs `01` via `%run`.
 
-Data is downloaded from the Fama-French data library (CRSP 202609 vintage).
+Data comes from the Fama-French data library (CRSP 202609 vintage) and is stored as CSV files in `data/`, so results can be reproduced after Fama-French revises its data. `01` reads these files by default. Set `DOWNLOAD = True` in `01` to download the files again and overwrite `data/`; a later vintage changes the results. All series are cut at `analysis_end = "2026-09"`.
 
 ## Files
 
-- `01-data.ipynb`: downloads and cleans the data and builds the benchmark, equal-weight and weekly return series.
+- `01-data.ipynb`: loads (or downloads) and cleans the data and builds the benchmark, equal-weight and weekly return series; sets the sample dates (`analysis_start`, `analysis_end`, `first_decision`).
 - `02-descriptive_stats.ipynb`: descriptive statistics, concentration analysis and portfolio comparisons.
-- `utils.py`: helper functions shared across notebooks (concentration, return statistics, risk decomposition, portfolio weights).
+- `utils.py`: helper functions shared across notebooks (concentration, return statistics, risk decomposition, portfolio weights, correlation tests).
+- `data/`: Fama-French tables as CSV (`<dataset>_<table>.csv`) and each dataset's description (`<dataset>_DESCR.txt`).
+- `requirements.txt`: package versions used to produce the results.
 
 ## Data decisions
 
@@ -28,8 +30,9 @@ Data is downloaded from the Fama-French data library (CRSP 202609 vintage).
      industries, weights = no. of firms x avg firm size, same-month weights
      (no lag).
    - Timing: firm size for month t is measured at the start of t (end of t-1).
-     Month-to-month growth in firm size correlates 0.995 with the same month's
-     return and -0.03 with the next month's. So same-month weights have no
+     Month-to-month growth in firm size correlates 0.994 with the same month's
+     return and -0.06 with the next month's (analysis sample, months with an
+     unchanged firm count; timing cell in `01`). So same-month weights have no
      look-ahead, and the weights known at the end of month t are those for t+1.
    - Validation series (variable `benchmark_mkt`): Fama-French market return,
      Mkt-RF + RF. Used only to check the benchmark (1973-07 to 2026-09:
@@ -40,4 +43,4 @@ Data is downloaded from the Fama-French data library (CRSP 202609 vintage).
   - Analysis (monthly and weekly returns, RF): 1973-07 to 2026-09 (`analysis_start` in `01`). The first weekly return is the full week ending 1973-07-11.
   - Portfolio comparisons: decisions from the first month-end with 260 weekly returns (end of 1978-06, derived in `01` as `first_decision`); portfolios held from 1978-07 to 2026-09.
 - **Why 1973-07:** the CRSP universe becomes complete. NASDAQ firms were added to CRSP in December 1972 and enter the Fama-French portfolios at the June 1973 reformation. In 1973-07 the firm count rises 119% and the benchmark weights shift 7.7% (one-way) for data reasons, not market reasons. The 2022 course solution starts in 1970; we start later so that covariance estimates and return statistics use one consistent universe. Concentration levels before 1973-07 (and before the AMEX inclusion in 1963-07) come from a narrower universe and are not directly comparable.
-- **Missing data (49 industries only):** missing daily returns are treated as zero return. Weeks with no valid daily return (before an industry starts, or long gaps) are left missing.
+- **Missing data (49 industries only):** some of the 49 industries start after 1926, so their market-cap weights are missing before they start (this affects only the concentration history; the 49 are complete from 1969-07). The analysis sample from 1973-07 has no missing returns. `to_weekly` treats a missing daily return as zero and leaves weeks with no valid daily return missing; on the analysis sample this does not occur.

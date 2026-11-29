@@ -1,0 +1,7 @@
+F-F Research Data Factors
+-------------------------
+
+This file was created using the 202609 CRSP database. The 1-month TBill rate data until 202405 are from Ibbotson Associates. Starting from 202406, the 1-month TBill rate is from ICE BofA US 1-Month Treasury Bill Index. The annual TBill return is compounded from the monthly T-bill rates from January to December. Copyright 2026 Eugene F. Fama and Kenneth R. French
+
+  0 : (1203 rows x 4 cols)
+  1 : Annual Factors: January-December (99 rows x 4 cols)

@@ -1,0 +1,13 @@
+49 Industry Portfolios
+----------------------
+
+This file was created using the 202609 CRSP database. It contains value- and equal-weighted returns for 49 industry portfolios. The portfolios are constructed at the end of June. The annual returns are from January to December. Missing data are indicated by -99.99 or -999. Copyright 2026 Eugene F. Fama and Kenneth R. French
+
+  0 : Average Value Weighted Returns -- Monthly (1203 rows x 49 cols)
+  1 : Average Equal Weighted Returns -- Monthly (1203 rows x 49 cols)
+  2 : Average Value Weighted Returns -- Annual (99 rows x 49 cols)
+  3 : Average Equal Weighted Returns -- Annual (99 rows x 49 cols)
+  4 : Number of Firms in Portfolios (1203 rows x 49 cols)
+  5 : Average Firm Size (1203 rows x 49 cols)
+  6 : Sum of BE / Sum of ME (101 rows x 49 cols)
+  7 : Value-Weighted Average of BE/ME (101 rows x 49 cols)

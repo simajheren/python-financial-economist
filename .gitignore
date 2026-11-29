@@ -2,3 +2,6 @@
 .ipynb_checkpoints/
 __pycache__/
 .DS_Store
+
+# exam paper (not to be published)
+exam2026/ordinary_exam_2026.pdf

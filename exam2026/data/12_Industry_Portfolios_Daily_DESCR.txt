@@ -1,0 +1,7 @@
+12 Industry Portfolios Daily
+----------------------------
+
+This file was created using the 202609 CRSP database. It contains value- and equal-weighted returns for 12 industry portfolios. The portfolios are constructed at the end of June. Missing data are indicated by -99.99 or -999. Copyright 2026 Eugene F. Fama and Kenneth R. French
+
+  0 : Average Value Weighted Returns -- Daily (26338 rows x 12 cols)
+  1 : Average Equal Weighted Returns -- Daily (26338 rows x 12 cols)
