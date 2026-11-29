@@ -370,3 +370,61 @@ def format_table(table):
     return (table.style.format("{:.1%}", subset=(pct, slice(None))).format("{:.3f}", subset=(p, slice(None)), na_rep="–")
             .format("{:.2f}", subset=(other, slice(None)), na_rep="–")
             .set_table_styles([{"selector": "th.row_heading", "props": "white-space: nowrap; text-align: left;"}]))
+
+
+def min_te_weights(cov, w_bench, k):
+    """
+    Minimum tracking-error weights with a concentration floor, long-only and fully invested
+    (scipy SLSQP, analytic gradients, starting from the benchmark):
+
+        min (w - w_b)' cov (w - w_b)  s.t.  sum(w) = 1,  w >= 0,  w'w <= 1/k  (i.e. ENC2 >= k)
+
+    For k <= ENC2(w_b) the solution is w_b. For k >= n the only feasible portfolio is
+    equal weight, which is returned directly (SLSQP is unreliable on a single-point feasible set).
+    """
+    from scipy.optimize import minimize
+
+    c = np.asarray(cov, dtype=float)
+    wb = np.asarray(w_bench.reindex(cov.columns) if isinstance(cov, pd.DataFrame) else w_bench, dtype=float)
+    n = len(c)
+    if k >= n:
+        return _as_weights(np.ones(n) / n, cov)
+    res = minimize(lambda w: (w - wb) @ c @ (w - wb), wb, jac=lambda w: 2 * c @ (w - wb), method="SLSQP",
+                   bounds=[(0, 1)] * n,
+                   constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1, "jac": lambda w: np.ones(n)},
+                                {"type": "ineq", "fun": lambda w: 1 / k - w @ w, "jac": lambda w: -2 * w}],
+                   options={"ftol": 1e-14, "maxiter": 1_000})
+    if not res.success:
+        raise RuntimeError(f"Min-TE optimisation failed: {res.message}")
+    w = np.clip(res.x, 0, None)
+    return _as_weights(w / w.sum(), cov)
+
+
+def shrunk_mv_weights(cov, w_bench, mu_hat, alpha, delta, k):
+    """
+    Mean-variance weights with expected returns shrunk towards the benchmark-implied returns,
+    same constraints as min_te_weights (scipy SLSQP, analytic gradients, starting from the benchmark):
+
+        max w' mu_a - (delta / 2) w' cov w,  mu_a = alpha pi + (1 - alpha) mu_hat,  pi = delta cov w_b
+
+    pi is the reverse-optimised (equilibrium) excess return of the benchmark; with alpha = 1 and a
+    floor that does not bind, the solution is w_b. mu_hat: estimated excess returns (annualised).
+    """
+    from scipy.optimize import minimize
+
+    c = np.asarray(cov, dtype=float)
+    wb = np.asarray(w_bench.reindex(cov.columns) if isinstance(cov, pd.DataFrame) else w_bench, dtype=float)
+    mh = np.asarray(mu_hat.reindex(cov.columns) if isinstance(cov, pd.DataFrame) else mu_hat, dtype=float)
+    n = len(c)
+    mu = alpha * delta * c @ wb + (1 - alpha) * mh
+    if k >= n:
+        return _as_weights(np.ones(n) / n, cov)
+    res = minimize(lambda w: -(w @ mu - delta / 2 * w @ c @ w), wb, jac=lambda w: -(mu - delta * c @ w), method="SLSQP",
+                   bounds=[(0, 1)] * n,
+                   constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1, "jac": lambda w: np.ones(n)},
+                                {"type": "ineq", "fun": lambda w: 1 / k - w @ w, "jac": lambda w: -2 * w}],
+                   options={"ftol": 1e-14, "maxiter": 1_000})
+    if not res.success:
+        raise RuntimeError(f"Shrunk mean-variance optimisation failed: {res.message}")
+    w = np.clip(res.x, 0, None)
+    return _as_weights(w / w.sum(), cov)
