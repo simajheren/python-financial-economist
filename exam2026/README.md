@@ -6,7 +6,7 @@ Code for the 2026 ordinary exam in Python for the Financial Economist (CBS): ind
 
 1. Python 3.13 with the package versions in `requirements.txt` (conda environment `fin_econ_2026`): `pip install -r requirements.txt`.
 2. Run the notebooks in order 01 → 02 → 04 → 05 → 06: `01-data.ipynb`, `02-descriptive_stats.ipynb`, `04-optimization.ipynb`, `05-estimation_uncertainty.ipynb`, `06-summary_tables.ipynb`. Notebooks 02, 04 and 05 each run `01` via `%run`. 06 only reads the tables written by 02, 04 and 05, so run those first; in a fresh clone `tables/` does not exist yet, and 06 stops with a message if it is run too early.
-3. Runtimes: 02 about 16 s, 04 about 15 s, 05 about 25-30 s (fixed seed), 06 about 2 s.
+3. Runtimes: 02 about 16-19 s, 04 about 17-19 s, 05 about 25-30 s (fixed seed), 06 about 2 s.
 
 Data comes from the Fama-French data library (CRSP 202609 vintage) and is stored as CSV files in `data/`, so results can be reproduced after Fama-French revises its data. `01` reads these files by default. Set `DOWNLOAD = True` in `01` to download the files again and overwrite `data/`; a later vintage changes the results. All series are cut at `analysis_end = "2026-09"`.
 
