@@ -74,6 +74,11 @@ def cvar_hist(returns, level=0.05):
     return -returns[returns <= returns.quantile(level)].mean()
 
 
+def downside_deviation(r, threshold=0.0):
+    """Downside deviation sqrt(mean(min(r - threshold, 0)^2)) of returns over all periods (not annualised)."""
+    return np.sqrt((np.minimum(np.asarray(r, dtype=float) - threshold, 0) ** 2).mean())
+
+
 def corr_ttest(x, y):
     """
     Pearson correlation with a two-sided t-test of zero correlation.
