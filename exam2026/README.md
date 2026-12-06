@@ -30,7 +30,7 @@ Data comes from the Fama-French data library (CRSP 202609 vintage) and is stored
 - **Why 12 rather than 49** (analysis sample from 1973-07):
   - The covariance matrix is about 5x better conditioned (median condition number 211 vs 1,113).
   - Equal-weighting the 49 puts about 48% in industries below 1% of market cap.
-  - Hardw, Softw and Chips are highly correlated (average 0.73).
+  - Hardw, Softw and Chips are highly correlated: average pairwise correlation 0.73 among themselves vs 0.52 with the other 46 industries (weekly, full sample).
   - The 12 are complete from 1926.
 - **Benchmark:** 
    - Benchmark (variable `benchmark`): cap-weighted aggregate of the 12
