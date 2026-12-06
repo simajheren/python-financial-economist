@@ -239,6 +239,22 @@ def corr_ttest_bartlett(x, y):
     return pd.Series({"n_eff": n_eff, "p-value": 2 * stats.t.sf(abs(t), n_eff - 2)})
 
 
+def nw_lags(T):
+    """
+    Newey-West lag rule L = floor(4 (T / 100)^(2/9)), the default in hac_cov.
+
+    Parameters
+    ----------
+    T : int
+        Number of observations.
+
+    Returns
+    -------
+    int
+    """
+    return int(4 * (T / 100) ** (2 / 9))
+
+
 def hac_cov(x, lags=None):
     """
     Newey-West (Bartlett kernel) long-run covariance of the demeaned columns of x.
@@ -261,7 +277,7 @@ def hac_cov(x, lags=None):
     x = (x - x.mean(axis=0)).reshape(len(x), -1)
     T = len(x)
     if lags is None:
-        lags = int(4 * (T / 100) ** (2 / 9))
+        lags = nw_lags(T)
     psi = x.T @ x / T
     for j in range(1, lags + 1):
         gamma = x[j:].T @ x[:-j] / T
