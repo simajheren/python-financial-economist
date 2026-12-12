@@ -342,11 +342,33 @@ def sharpe_diff_test(r1, r2, rf, lags=None, periods=12):
     return pd.Series({"SR difference (ann.)": diff * np.sqrt(periods), "t": t, "p-value": 2 * stats.norm.sf(abs(t))})
 
 
+def ewma_weights(n, half_life=104):
+    """
+    EWMA weights of a window of n observations, oldest first: 0.5^(age / half_life), age 0 for the newest observation,
+    normalised to sum to one. The weights ewma_cov uses.
+
+    Parameters
+    ----------
+    n : int
+        Number of observations in the window.
+    half_life : float, default 104
+        Half-life in periods (np.inf gives equal weights 1 / n).
+
+    Returns
+    -------
+    np.ndarray
+        n weights, oldest first, summing to one.
+    """
+    w = 0.5 ** (np.arange(n)[::-1] / half_life)
+    w /= w.sum()
+    return w
+
+
 def ewma_cov(returns, half_life=104, periods=52):
     """
     EWMA covariance matrix Σ of a window of returns, annualised.
 
-    Weights 0.5^(age / half_life), newest observation weighted most, normalised to sum to one;
+    Weights 0.5^(age / half_life) (ewma_weights), newest observation weighted most, normalised to sum to one;
     returns are demeaned with the weighted mean.
 
     Parameters
@@ -364,8 +386,7 @@ def ewma_cov(returns, half_life=104, periods=52):
         N x N annualised covariance matrix.
     """
     x = np.asarray(returns, dtype=float)
-    w = 0.5 ** (np.arange(len(x))[::-1] / half_life)
-    w /= w.sum()
+    w = ewma_weights(len(x), half_life)
     dev = x - w @ x
     cov = (w[:, None] * dev).T @ dev * periods
     if isinstance(returns, pd.DataFrame):
