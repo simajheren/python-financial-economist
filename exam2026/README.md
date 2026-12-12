@@ -65,6 +65,29 @@ Data comes from the Fama-French data library (CRSP 202609 vintage) and is stored
 - **Capped market-cap (03, Supplementary A):** benchmark weights with every industry capped at c, the excess redistributed pro rata to the uncapped industries (water-filling); c = BusEq weight of Min-TE (k = 6) at the end of 2026-08 (33.6%), fixed by rule before any results and used on every decision date. This is end-of-sample information, a level choice rather than an estimate available at earlier dates, so the capped backtest is illustrative, not out-of-sample. Base case as in 03. The cap binds on 17 and the floor on 18 of 193 rebalancing dates, 17 of them shared (2021-06 floor only).
 - **Missing data (49 industries only):** some of the 49 industries start after 1926, so their market-cap weights are missing before they start (this affects only the concentration history; the 49 are complete from 1969-07). The analysis sample from 1973-07 has no missing returns. `to_weekly` treats a missing daily return as zero and leaves weeks with no valid daily return missing; on the analysis sample this does not occur.
 
+## Validation
+
+Checks marked (diagnostic) are printed results, not asserts. Every other check is an assert and stops the run if it fails. Tolerances are absolute unless stated.
+
+- **Data:** market-cap weights sum to 1 (1e-10) and are non-negative, 12 and 49 industries (01).
+- **Benchmark timing (diagnostic):** size growth t→t+1 correlates 0.994 with month t's return and −0.06 with t+1's, so weights are same-month (01).
+- **Benchmark vs Fama-French market, Mkt-RF + RF (diagnostic):** correlation 0.9996, mean difference 0.06% p.a., tracking error 0.47% (01).
+- **EWMA guard:** the last covariance equals the covariance of its window weighted by `utils.ewma_weights` (1e-15). An infinite half-life gives the sample covariance × (T−1)/T (03).
+- **Risk contributions** sum to 1 (1e-12), and the stressed correlation matrix stays positive definite (03).
+- **Min-TE unit checks:** a floor below the benchmark's ENC2 gives the benchmark, k = 12 gives equal weight, and a binding floor gives ENC2 = k (1e-8) (03).
+- **Constraints** (Σw = 1, w ≥ 0, ENC2 ≥ k) hold at all 193 rebalancing dates for every strategy and k (03).
+- **Floor:** Min-TE equals the benchmark where the floor does not bind (1e-10) and moves only on the 18 binding dates (03).
+- **Utility:** CE cost = (δ/2)·TE² for every portfolio today and for every simulated weight vector in S1 and S4 (1e-12) (03, 04).
+- **Backtest engine:** monthly zero-cost market-cap reproduces the benchmark and equal weight reproduces `ew_12` (1e-14). The k = 12 backtest equals equal weight (03).
+- **Sensitivity tables:** the quarterly rows reproduce the base case exactly and CAGR equals the geometric mean (1e-14) (03). The 10 bp rows match the base case (1e-12) (05).
+- **Simulation optima:** S1 w* = Min-TE on Σ_true and S4 w* = today's Min-TE (1e-6) (04).
+- **S4 ranking check (pre-specified, diagnostic):** Min-TE keeps the smallest CE loss among strategies with estimated inputs. ERC and Long-only MV swap places (04).
+- **Break-even:** simulated S3 results are linear in the penalty in every run (1e-12), and Figure 9's lines cross 0 and 0.30 at the simulated break-evens (04).
+- **Cross-file consistency:** IR, active return and S1 results agree across the exported tables (1e-12) (05).
+- **Report figures:** plotted values equal the exported objects, and legends and labels are checked not to cover data or each other (03, 04).
+
+Naming: 'conventional MV' in the report is 'Long-only MV' in the code.
+
 ## Submission
 
 The zip contains the five notebooks, `utils.py`, `requirements.txt`, `README.md` and `data/` (the notebooks read the Fama-French tables from there), plus `tables/` and `figures/` so the results are readable without running anything; running the notebooks in order regenerates them. Leave out `__pycache__/`, `.ipynb_checkpoints/` and the exam paper `ordinary_exam_2026.pdf`.
