@@ -27,7 +27,7 @@ def enc(weights, alpha=1):
     Parameters
     ----------
     weights : pd.DataFrame, pd.Series or array
-        Weights w summing to one; a DataFrame holds one portfolio per row. Missing weights are ignored.
+        Weights w summing to one. A DataFrame holds one portfolio per row. Missing weights are ignored.
     alpha : float, default 1
         Order α of the measure.
 
@@ -50,7 +50,7 @@ def enc(weights, alpha=1):
 
 def ann_mean(returns, periods=12):
     """
-    Annualised arithmetic mean return.
+    Annualized arithmetic mean return.
 
     Parameters
     ----------
@@ -69,7 +69,7 @@ def ann_mean(returns, periods=12):
 
 def ann_vol(returns, periods=12):
     """
-    Annualised volatility.
+    Annualized volatility.
 
     Parameters
     ----------
@@ -88,7 +88,7 @@ def ann_vol(returns, periods=12):
 
 def sharpe(returns, rf, periods=12):
     """
-    Annualised Sharpe ratio of returns in excess of the risk-free rate.
+    Annualized Sharpe ratio of returns in excess of the risk-free rate.
 
     Parameters
     ----------
@@ -102,7 +102,7 @@ def sharpe(returns, rf, periods=12):
     Returns
     -------
     float or pd.Series
-        Annualised mean / annualised volatility of the excess returns.
+        Annualized mean / annualized volatility of the excess returns.
     """
     excess = returns.sub(rf, axis=0)
     return ann_mean(excess, periods) / ann_vol(excess, periods)
@@ -115,7 +115,7 @@ def max_drawdown(returns):
     Parameters
     ----------
     returns : pd.Series or pd.DataFrame
-        Periodic returns; the index starts at 1 before the first return.
+        Periodic returns. The index starts at 1 before the first return.
 
     Returns
     -------
@@ -169,7 +169,7 @@ def cvar_hist(returns, level=0.05):
 
 def downside_deviation(returns, threshold=0.0):
     """
-    Downside deviation of returns below a threshold, not annualised.
+    Downside deviation of returns below a threshold, not annualized.
 
     Parameters
     ----------
@@ -190,7 +190,7 @@ def corr_ttest(x, y):
     """
     Pearson correlation with a two-sided t-test of zero correlation.
 
-    t = r sqrt(n - 2) / sqrt(1 - r^2), n - 2 degrees of freedom; pairs with a missing value are dropped.
+    t = r sqrt(n - 2) / sqrt(1 - r^2), n - 2 degrees of freedom. Pairs with a missing value are dropped.
     Assumes independent observations (no overlap, no autocorrelation).
 
     Parameters
@@ -215,8 +215,8 @@ def corr_ttest_bartlett(x, y):
     """
     Correlation t-test with Bartlett's effective sample size, for two autocorrelated series.
 
-    n_eff = n (1 - ρ_x ρ_y) / (1 + ρ_x ρ_y), ρ = lag-1 autocorrelation (AR(1) approximation);
-    then the t-test of corr_ttest with n_eff in place of n. Approximate.
+    n_eff = n (1 - ρ_x ρ_y) / (1 + ρ_x ρ_y), ρ = lag-1 autocorrelation (AR(1) approximation).
+    Then the t-test of corr_ttest with n_eff in place of n. Approximate.
 
     Parameters
     ----------
@@ -266,7 +266,7 @@ def hac_cov(x, lags=None):
     x : array-like, T x k (or length T)
         Observations.
     lags : int, optional
-        Number of lags L; default floor(4 (T / 100)^(2/9)).
+        Number of lags L. Default floor(4 (T / 100)^(2/9)).
 
     Returns
     -------
@@ -292,11 +292,11 @@ def mean_test_nw(x, lags=None, periods=12):
     Parameters
     ----------
     x : array-like
-        Periodic observations; missing values are dropped.
+        Periodic observations. Missing values are dropped.
     lags : int, optional
         Newey-West lags (default as in hac_cov).
     periods : int, default 12
-        Periods per year, for the annualised mean.
+        Periods per year, for the annualized mean.
 
     Returns
     -------
@@ -313,7 +313,7 @@ def sharpe_diff_test(r1, r2, rf, lags=None, periods=12):
     Ledoit-Wolf (2008) test of H0: equal Sharpe ratios, on returns in excess of rf.
 
     Delta method on v = (μ_1, μ_2, g_1, g_2), g = E[r^2], SR_i = μ_i / sqrt(g_i - μ_i^2), with Ψ from
-    hac_cov (Newey-West; Ledoit-Wolf use a prewhitened kernel instead).
+    hac_cov (Newey-West, while Ledoit-Wolf use a prewhitened kernel).
 
     Parameters
     ----------
@@ -345,7 +345,7 @@ def sharpe_diff_test(r1, r2, rf, lags=None, periods=12):
 def ewma_weights(n, half_life=104):
     """
     EWMA weights of a window of n observations, oldest first: 0.5^(age / half_life), age 0 for the newest observation,
-    normalised to sum to one. The weights ewma_cov uses.
+    normalized to sum to one. The weights ewma_cov uses.
 
     Parameters
     ----------
@@ -366,10 +366,10 @@ def ewma_weights(n, half_life=104):
 
 def ewma_cov(returns, half_life=104, periods=52):
     """
-    EWMA covariance matrix Σ of a window of returns, annualised.
+    EWMA covariance matrix Σ of a window of returns, annualized.
 
-    Weights 0.5^(age / half_life) (ewma_weights), newest observation weighted most, normalised to sum to one;
-    returns are demeaned with the weighted mean.
+    Weights 0.5^(age / half_life) (ewma_weights), newest observation weighted most, normalized to sum to one.
+    Returns are demeaned with the weighted mean.
 
     Parameters
     ----------
@@ -383,7 +383,7 @@ def ewma_cov(returns, half_life=104, periods=52):
     Returns
     -------
     pd.DataFrame (for a DataFrame) or np.ndarray
-        N x N annualised covariance matrix.
+        N x N annualized covariance matrix.
     """
     x = np.asarray(returns, dtype=float)
     w = ewma_weights(len(x), half_life)
@@ -398,7 +398,7 @@ def risk_contributions(weights, cov):
     """
     Relative risk contributions (Euler decomposition of portfolio volatility).
 
-    RC_i = w_i (Σw)_i / (w'Σw); the contributions sum to one.
+    RC_i = w_i (Σw)_i / (w'Σw). The contributions sum to one.
 
     Parameters
     ----------
@@ -432,7 +432,7 @@ def diversification_ratio(weights, cov):
     Returns
     -------
     float
-        1 for no diversification; higher means more.
+        1 for no diversification. Higher means more.
     """
     w, c = np.asarray(weights, dtype=float), np.asarray(cov, dtype=float)
     return (w @ np.sqrt(np.diag(c))) / np.sqrt(w @ c @ w)
@@ -467,7 +467,7 @@ def erc_weights(cov):
     Equal-risk-contribution (risk parity) weights, long-only and fully invested.
 
     Solves min 0.5 y'Σy - (1/N) sum_i ln y_i over y > 0 by cyclical coordinate descent (closed-form
-    update of each y_i); w = y / sum(y) then has equal contributions w_i (Σw)_i.
+    update of each y_i). Then w = y / sum(y) has equal contributions w_i (Σw)_i.
 
     Parameters
     ----------
@@ -521,7 +521,7 @@ def min_var_weights(cov):
 
 def monthly_covs(weekly, months, window=260, half_life=104):
     """
-    EWMA covariance Σ (ewma_cov, annualised) at each month-end, from the last `window` weekly returns up to it.
+    EWMA covariance Σ (ewma_cov, annualized) at each month-end, from the last `window` weekly returns up to it.
 
     Parameters
     ----------
@@ -554,7 +554,7 @@ def backtest(weight_fn, returns, decision_dates, cost=0.0, w_start=None):
     Backtest: target weights set at the end of each decision month τ (data up to τ), held from τ + 1.
 
     Between decision dates the weights drift, w_i (1 + r_i) / (1 + r_p). Turnover at a rebalancing is
-    sum_i |target_i - drifted w_i|; costs = cost x turnover, deducted from the next month's return.
+    sum_i |target_i - drifted w_i|. Costs = cost x turnover, deducted from the next month's return.
 
     Parameters
     ----------
@@ -563,11 +563,11 @@ def backtest(weight_fn, returns, decision_dates, cost=0.0, w_start=None):
     returns : pd.DataFrame
         Monthly asset returns.
     decision_dates : sequence of pd.Period
-        Rebalancing dates; holding runs from the first one + 1 to the last month of returns.
+        Rebalancing dates. Holding runs from the first one + 1 to the last month of returns.
     cost : float, default 0.0
         One-way cost per unit traded.
     w_start : pd.Series, optional
-        Holdings before the first trade; if None, the first turnover is NaN and not costed.
+        Holdings before the first trade. If None, the first turnover is NaN and not costed.
 
     Returns
     -------
@@ -598,9 +598,9 @@ def summary_table(results, rf, bench="Market-cap", covs=None, lags=None, periods
     """
     Comparison table of backtests on net returns, one column per strategy.
 
-    Rows: return and risk statistics; active return, tracking error and information ratio vs the
-    benchmark; Sharpe difference with the Ledoit-Wolf p-value; Newey-West p-value of the mean active
-    return; annualised turnover; average capital ENC_2 of the weights held and, if covs is given,
+    Rows: return and risk statistics, active return, tracking error and information ratio vs the
+    benchmark, Sharpe difference with the Ledoit-Wolf p-value, Newey-West p-value of the mean active
+    return, annualized turnover, average capital ENC_2 of the weights held and, if covs is given,
     average risk ENC_2.
 
     Parameters
@@ -612,7 +612,7 @@ def summary_table(results, rf, bench="Market-cap", covs=None, lags=None, periods
     bench : str, default "Market-cap"
         Name of the benchmark strategy in results.
     covs : dict, optional
-        {month: Σ}; risk ENC_2 uses the risk contributions of the weights held in month t under covs[t - 1].
+        {month: Σ}. Risk ENC_2 uses the risk contributions of the weights held in month t under covs[t - 1].
     lags : int, optional
         Newey-West lags for both tests (default as in hac_cov).
     periods : int, default 12
@@ -621,7 +621,7 @@ def summary_table(results, rf, bench="Market-cap", covs=None, lags=None, periods
     Returns
     -------
     pd.DataFrame
-        Rows: statistics; columns: strategies.
+        Rows: statistics. Columns: strategies.
     """
     port = pd.DataFrame({k: r["net"] for k, r in results.items()})
     rf = rf.loc[port.index]
@@ -672,8 +672,8 @@ def min_te_weights(cov, w_bench, k):
     """
     Minimum tracking-error weights with a concentration floor, long-only and fully invested.
 
-    min (w - w_b)'Σ(w - w_b) s.t. 1'w = 1, w >= 0, w'w <= 1/k (i.e. ENC_2 >= k); scipy SLSQP with
-    analytic gradients, starting from w_b. For k <= ENC_2(w_b) the solution is w_b; for k >= N equal
+    min (w - w_b)'Σ(w - w_b) s.t. 1'w = 1, w >= 0, w'w <= 1/k (i.e. ENC_2 >= k), scipy SLSQP with
+    analytic gradients, starting from w_b. For k <= ENC_2(w_b) the solution is w_b. For k >= N equal
     weight (the only feasible portfolio) is returned directly.
 
     Parameters
@@ -710,16 +710,16 @@ def shrunk_mv_weights(cov, w_bench, mu_hat, alpha, delta, k):
     Mean-variance weights with expected returns shrunk towards π, same constraints as min_te_weights.
 
     max w'μ_α - (δ/2) w'Σw with μ_α = α π + (1 - α) μ̂ and π = δΣw_b, s.t. 1'w = 1, w >= 0,
-    ENC_2 >= k; scipy SLSQP from w_b. With α = 1 and a floor that does not bind, the solution is w_b.
+    ENC_2 >= k, scipy SLSQP from w_b. With α = 1 and a floor that does not bind, the solution is w_b.
 
     Parameters
     ----------
     cov : pd.DataFrame or array
-        Covariance matrix Σ (annualised).
+        Covariance matrix Σ (annualized).
     w_bench : pd.Series or array
         Benchmark weights w_b.
     mu_hat : pd.Series or array
-        Estimated expected excess returns μ̂ (annualised).
+        Estimated expected excess returns μ̂ (annualized).
     alpha : float
         Shrinkage intensity α in [0, 1].
     delta : float
@@ -738,7 +738,7 @@ def shrunk_mv_weights(cov, w_bench, mu_hat, alpha, delta, k):
     mu = alpha * delta * c @ wb + (1 - alpha) * mh
     if k >= n:
         return _as_weights(np.ones(n) / n, cov)
-    # ftol 1e-14 first; if SLSQP stops on precision (rare, objective ~1e-2), retry with 1e-10
+    # ftol 1e-14 first. If SLSQP stops on precision (rare, objective ~1e-2), retry with 1e-10
     for ftol in (1e-14, 1e-10):
         res = minimize(lambda w: -(w @ mu - delta / 2 * w @ c @ w), wb, jac=lambda w: -(mu - delta * c @ w), method="SLSQP",
                        bounds=[(0, 1)] * n,
@@ -758,7 +758,7 @@ def bayes_stein_alpha(mean, cov, target, T):
     Bayes-Stein shrinkage intensity of Jorion (1986) for a vector of sample means.
 
     α = (m + 2) / ((m + 2) + T (x̄ - target)'Σ^-1(x̄ - target)), in [0, 1], m assets. Jorion shrinks
-    towards the mean of the minimum-variance portfolio; here the target is passed in (π in 04).
+    towards the mean of the minimum-variance portfolio. Here the target is passed in (π in 04).
 
     Parameters
     ----------
@@ -813,7 +813,7 @@ def stationary_bootstrap_indices(n_obs, n_draw, block, rng):
 
 def true_metrics(w, w_bench, mu, cov, delta):
     """
-    Ex-ante characteristics of weights w under given (true) parameters, annualised.
+    Ex-ante characteristics of weights w under given (true) parameters, annualized.
 
     Parameters
     ----------
@@ -850,7 +850,7 @@ def rebalanced_growth(weights, returns, rebalance=13):
     weights : array-like, n_strategies x N
         Weights restored at each rebalancing.
     returns : array-like, n_periods x N
-        Return path; n_periods must be a multiple of `rebalance`.
+        Return path. n_periods must be a multiple of `rebalance`.
     rebalance : int, default 13
         Periods between rebalancings (13 weeks = quarterly).
 
